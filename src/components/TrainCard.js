@@ -9,6 +9,7 @@ export default function TrainCard({ train, onPress }) {
   const minPrice = train.classes?.length
     ? Math.min(...train.classes.map((c) => c.price))
     : train.price;
+  const isLive = train.source === 'yandex';
 
   return (
     <TouchableOpacity
@@ -21,7 +22,16 @@ export default function TrainCard({ train, onPress }) {
     >
       <View style={styles.topRow}>
         <View style={styles.titleBlock}>
-          <Text style={[styles.name, { color: colors.text }]}>{train.name}</Text>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+              {train.name}
+            </Text>
+            {isLive ? (
+              <View style={[styles.liveBadge, { backgroundColor: colors.successBg }]}>
+                <Text style={[styles.liveBadgeText, { color: colors.success }]}>Яндекс</Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             № {train.number} · {train.type}
           </Text>
@@ -36,7 +46,9 @@ export default function TrainCard({ train, onPress }) {
       <View style={styles.timeline}>
         <View style={styles.point}>
           <Text style={[styles.time, { color: colors.text }]}>{train.departure}</Text>
-          <Text style={[styles.city, { color: colors.textSecondary }]}>{train.from}</Text>
+          <Text style={[styles.city, { color: colors.textSecondary }]} numberOfLines={1}>
+            {train.fromStation || train.from}
+          </Text>
         </View>
 
         <View style={styles.middle}>
@@ -46,7 +58,9 @@ export default function TrainCard({ train, onPress }) {
 
         <View style={[styles.point, styles.pointEnd]}>
           <Text style={[styles.time, { color: colors.text }]}>{train.arrival}</Text>
-          <Text style={[styles.city, { color: colors.textSecondary }]}>{train.to}</Text>
+          <Text style={[styles.city, { color: colors.textSecondary }]} numberOfLines={1}>
+            {train.toStation || train.to}
+          </Text>
         </View>
       </View>
 
@@ -86,8 +100,23 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 8,
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   name: {
     fontSize: 16,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  liveBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.sm,
+  },
+  liveBadgeText: {
+    fontSize: 10,
     fontWeight: '800',
   },
   subtitle: {
@@ -110,6 +139,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.lg,
   },
   point: {
+    maxWidth: 115,
     minWidth: 72,
   },
   pointEnd: {
@@ -126,7 +156,7 @@ const styles = StyleSheet.create({
   middle: {
     flex: 1,
     alignItems: 'center',
-    marginHorizontal: 10,
+    marginHorizontal: 8,
   },
   line: {
     height: 2,

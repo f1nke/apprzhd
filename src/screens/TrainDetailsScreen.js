@@ -46,11 +46,16 @@ export default function TrainDetailsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.card, { backgroundColor: colors.surface }]}>
           <View style={styles.topRow}>
-            <View>
+            <View style={styles.titleWrap}>
               <Text style={[styles.trainName, { color: colors.text }]}>{selectedTrain.name}</Text>
               <Text style={[styles.muted, { color: colors.textMuted }]}>
                 Поезд № {selectedTrain.number} · {selectedTrain.type}
               </Text>
+              {selectedTrain.carrier ? (
+                <Text style={[styles.muted, { color: colors.textMuted }]}>
+                  Перевозчик: {selectedTrain.carrier}
+                </Text>
+              ) : null}
             </View>
             <View style={[styles.badge, { backgroundColor: colors.background }]}>
               <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
@@ -60,9 +65,11 @@ export default function TrainDetailsScreen() {
           </View>
 
           <View style={styles.timesRow}>
-            <View>
+            <View style={styles.timeCol}>
               <Text style={[styles.bigTime, { color: colors.text }]}>{selectedTrain.departure}</Text>
-              <Text style={[styles.city, { color: colors.textSecondary }]}>{selectedTrain.from}</Text>
+              <Text style={[styles.city, { color: colors.textSecondary }]}>
+                {selectedTrain.fromStation || selectedTrain.from}
+              </Text>
             </View>
             <View style={styles.durationWrap}>
               <View style={[styles.line, { backgroundColor: colors.border }]} />
@@ -70,9 +77,11 @@ export default function TrainDetailsScreen() {
                 {selectedTrain.duration}
               </Text>
             </View>
-            <View style={styles.rightAlign}>
+            <View style={[styles.timeCol, styles.rightAlign]}>
               <Text style={[styles.bigTime, { color: colors.text }]}>{selectedTrain.arrival}</Text>
-              <Text style={[styles.city, { color: colors.textSecondary }]}>{selectedTrain.to}</Text>
+              <Text style={[styles.city, { color: colors.textSecondary }]}>
+                {selectedTrain.toStation || selectedTrain.to}
+              </Text>
             </View>
           </View>
 
@@ -86,6 +95,17 @@ export default function TrainDetailsScreen() {
             </View>
           ) : null}
         </View>
+
+        {selectedTrain.source === 'yandex' ? (
+          <View style={[styles.infoBanner, { backgroundColor: colors.successBg }]}>
+            <Text style={[styles.infoBannerText, { color: colors.success }]}>
+              Расписание получено из Яндекс Расписаний.
+              {selectedTrain.isDemoPrices
+                ? ' Цены и места рассчитаны для демонстрационной покупки учебного билета.'
+                : ' Покупка внутри приложения демонстрационная (билет не настоящий).'}
+            </Text>
+          </View>
+        ) : null}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Выберите класс вагона</Text>
         <View style={styles.classList}>
@@ -174,7 +194,7 @@ export default function TrainDetailsScreen() {
             {selectedTrain.stops.map((stop, idx) => {
               const isLast = idx === selectedTrain.stops.length - 1;
               return (
-                <View key={stop} style={styles.stopRow}>
+                <View key={`${stop}-${idx}`} style={styles.stopRow}>
                   <View style={styles.stopRail}>
                     <View
                       style={[
@@ -238,6 +258,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
+  },
+  titleWrap: {
+    flex: 1,
   },
   trainName: {
     fontSize: 19,
@@ -262,6 +286,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginVertical: SPACING.xl,
   },
+  timeCol: {
+    maxWidth: 120,
+  },
   bigTime: {
     fontSize: 28,
     fontWeight: '900',
@@ -276,7 +303,7 @@ const styles = StyleSheet.create({
   durationWrap: {
     flex: 1,
     alignItems: 'center',
-    marginHorizontal: 12,
+    marginHorizontal: 10,
   },
   line: {
     height: 2,
@@ -302,6 +329,16 @@ const styles = StyleSheet.create({
   amenityText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  infoBanner: {
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  infoBannerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   sectionTitle: {
     fontSize: 16,

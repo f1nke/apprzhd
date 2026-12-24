@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import trainsData from '../data/trains.json';
 import { getColors } from '../constants/theme';
+import { fetchYandexTrains } from '../services/yandexRaspApi';
 import { clearAppState, loadAppState, saveAppState } from '../storage/storage';
 
 const AppContext = createContext(null);
@@ -9,6 +10,15 @@ export const AVAILABLE_DATES = [...new Set(trainsData.map((t) => t.date))].sort(
 export const ALL_CITIES = [
   ...new Set(trainsData.flatMap((t) => [t.from, t.to])),
 ].sort((a, b) => a.localeCompare(b, 'ru'));
+
+function filterLocalTrains(from, to, date) {
+  return trainsData.filter(
+    (t) =>
+      t.from.toLowerCase().includes(from.toLowerCase()) &&
+      t.to.toLowerCase().includes(to.toLowerCase()) &&
+      t.date === date
+  );
+}
 
 export function AppProvider({ children }) {
   const [loading, setLoading] = useState(true);
@@ -22,12 +32,21 @@ export function AppProvider({ children }) {
   const [selectedClass, setSelectedClass] = useState(null);
   const [passengers, setPassengers] = useState(1);
 
+  const [results, setResults] = useState(() =>
+    filterLocalTrains('Москва', 'Санкт-Петербург', '2026-12-24')
+  );
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsSource, setResultsSource] = useState('demo');
+  const [resultsNotice, setResultsNotice] = useState('');
+
   const [user, setUser] = useState(null);
   const [users, setUsers] = useState([]);
   const [myTickets, setMyTickets] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [searchHistory, setSearchHistory] = useState([]);
   const [theme, setTheme] = useState('light');
+  const [yandexApiKey, setYandexApiKey] = useState('');
+  const [useLiveApi, setUseLiveApi] = useState(true);
 
   useEffect(() => {
     let mounted = true;
@@ -40,6 +59,8 @@ export function AppProvider({ children }) {
       setFavorites(saved.favorites);
       setSearchHistory(saved.searchHistory);
       setTheme(saved.theme);
+      setYandexApiKey(saved.yandexApiKey);
+      setUseLiveApi(saved.useLiveApi);
       setLoading(false);
     })();
     return () => {
@@ -61,11 +82,40 @@ export function AppProvider({ children }) {
   const toggleTheme = useCallback(() => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
-    persist({ user, users, myTickets, favorites, searchHistory, theme: nextTheme });
-  }, [favorites, myTickets, persist, searchHistory, theme, user, users]);
+    persist({
+      user,
+      users,
+      myTickets,
+      favorites,
+      searchHistory,
+      theme: nextTheme,
+      yandexApiKey,
+      useLiveApi,
+    });
+  }, [favorites, myTickets, persist, searchHistory, theme, useLiveApi, user, users, yandexApiKey]);
+
+  const saveYandexSettings = useCallback(
+    ({ apiKey, enabled }) => {
+      const nextKey = String(apiKey ?? '').trim();
+      const nextEnabled = Boolean(enabled);
+      setYandexApiKey(nextKey);
+      setUseLiveApi(nextEnabled);
+      persist({
+        user,
+        users,
+        myTickets,
+        favorites,
+        searchHistory,
+        theme,
+        yandexApiKey: nextKey,
+        useLiveApi: nextEnabled,
+      });
+    },
+    [favorites, myTickets, persist, searchHistory, theme, user, users]
+  );
 
   const runSearch = useCallback(
-    (nextQuery) => {
+    async (nextQuery) => {
       const normalized = {
         from: nextQuery.from.trim(),
         to: nextQuery.to.trim(),
@@ -80,10 +130,53 @@ export function AppProvider({ children }) {
       ].slice(0, 5);
 
       setSearchHistory(nextHistory);
-      persist({ user, users, myTickets, favorites, searchHistory: nextHistory, theme });
+      persist({
+        user,
+        users,
+        myTickets,
+        favorites,
+        searchHistory: nextHistory,
+        theme,
+        yandexApiKey,
+        useLiveApi,
+      });
       setScreen('results');
+
+      if (useLiveApi && yandexApiKey.trim()) {
+        setResultsLoading(true);
+        setResultsNotice('');
+        const live = await fetchYandexTrains({
+          apiKey: yandexApiKey,
+          from: normalized.from,
+          to: normalized.to,
+          date: normalized.date,
+        });
+        setResultsLoading(false);
+
+        if (live.ok) {
+          setResults(live.trains);
+          setResultsSource('yandex');
+          setResultsNotice(
+            live.trains.length === 0
+              ? 'Яндекс Расписания не вернули поездов на эту дату.'
+              : ''
+          );
+          return;
+        }
+
+        // Fallback на локальную демо-базу при ошибке/CORS
+        setResults(filterLocalTrains(normalized.from, normalized.to, normalized.date));
+        setResultsSource('demo');
+        setResultsNotice(live.message || 'Не удалось получить живое расписание.');
+        return;
+      }
+
+      setResultsLoading(false);
+      setResults(filterLocalTrains(normalized.from, normalized.to, normalized.date));
+      setResultsSource('demo');
+      setResultsNotice('');
     },
-    [favorites, myTickets, persist, searchHistory, theme, user, users]
+    [favorites, myTickets, persist, searchHistory, theme, useLiveApi, user, users, yandexApiKey]
   );
 
   const toggleFavoriteRoute = useCallback(
@@ -94,9 +187,18 @@ export function AppProvider({ children }) {
         ? favorites.filter((f) => f.key !== key)
         : [{ key, from: from.trim(), to: to.trim() }, ...favorites];
       setFavorites(nextFavorites);
-      persist({ user, users, myTickets, favorites: nextFavorites, searchHistory, theme });
+      persist({
+        user,
+        users,
+        myTickets,
+        favorites: nextFavorites,
+        searchHistory,
+        theme,
+        yandexApiKey,
+        useLiveApi,
+      });
     },
-    [favorites, myTickets, persist, searchHistory, theme, user, users]
+    [favorites, myTickets, persist, searchHistory, theme, useLiveApi, user, users, yandexApiKey]
   );
 
   const openTrainDetails = useCallback((train) => {
@@ -136,11 +238,13 @@ export function AppProvider({ children }) {
         favorites,
         searchHistory,
         theme,
+        yandexApiKey,
+        useLiveApi,
       });
       setScreen(selectedTrain ? 'confirm' : 'home');
       return { ok: true };
     },
-    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, users]
+    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, useLiveApi, users, yandexApiKey]
   );
 
   const loginUser = useCallback(
@@ -175,11 +279,13 @@ export function AppProvider({ children }) {
         favorites,
         searchHistory,
         theme,
+        yandexApiKey,
+        useLiveApi,
       });
       setScreen(selectedTrain ? 'confirm' : 'home');
       return { ok: true };
     },
-    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, users]
+    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, useLiveApi, users, yandexApiKey]
   );
 
   const updateUserName = useCallback(
@@ -192,16 +298,34 @@ export function AppProvider({ children }) {
       );
       setUser(nextUser);
       setUsers(nextUsers);
-      persist({ user: nextUser, users: nextUsers, myTickets, favorites, searchHistory, theme });
+      persist({
+        user: nextUser,
+        users: nextUsers,
+        myTickets,
+        favorites,
+        searchHistory,
+        theme,
+        yandexApiKey,
+        useLiveApi,
+      });
     },
-    [favorites, myTickets, persist, searchHistory, theme, user, users]
+    [favorites, myTickets, persist, searchHistory, theme, useLiveApi, user, users, yandexApiKey]
   );
 
   const logout = useCallback(() => {
     setUser(null);
-    persist({ user: null, users, myTickets, favorites, searchHistory, theme });
+    persist({
+      user: null,
+      users,
+      myTickets,
+      favorites,
+      searchHistory,
+      theme,
+      yandexApiKey,
+      useLiveApi,
+    });
     setScreen('home');
-  }, [favorites, myTickets, persist, searchHistory, theme, users]);
+  }, [favorites, myTickets, persist, searchHistory, theme, useLiveApi, users, yandexApiKey]);
 
   const bookTicket = useCallback(
     ({ passengerName, documentNumber, seatPreference }) => {
@@ -219,11 +343,14 @@ export function AppProvider({ children }) {
         createdAt: new Date(now).toISOString().slice(0, 10),
         status: 'active',
         trainId: selectedTrain.id,
+        source: selectedTrain.source || 'demo',
         number: selectedTrain.number,
         name: selectedTrain.name,
         type: selectedTrain.type,
         from: selectedTrain.from,
         to: selectedTrain.to,
+        fromStation: selectedTrain.fromStation || selectedTrain.from,
+        toStation: selectedTrain.toStation || selectedTrain.to,
         date: selectedTrain.date,
         departure: selectedTrain.departure,
         arrival: selectedTrain.arrival,
@@ -239,11 +366,33 @@ export function AppProvider({ children }) {
       };
       const nextTickets = [ticket, ...myTickets];
       setMyTickets(nextTickets);
-      persist({ user, users, myTickets: nextTickets, favorites, searchHistory, theme });
+      persist({
+        user,
+        users,
+        myTickets: nextTickets,
+        favorites,
+        searchHistory,
+        theme,
+        yandexApiKey,
+        useLiveApi,
+      });
       setScreen('tickets');
       return ticket;
     },
-    [favorites, myTickets, passengers, persist, searchHistory, selectedClass, selectedTrain, theme, user, users]
+    [
+      favorites,
+      myTickets,
+      passengers,
+      persist,
+      searchHistory,
+      selectedClass,
+      selectedTrain,
+      theme,
+      useLiveApi,
+      user,
+      users,
+      yandexApiKey,
+    ]
   );
 
   const cancelTicket = useCallback(
@@ -252,9 +401,18 @@ export function AppProvider({ children }) {
         t.ticketId === ticketId ? { ...t, status: 'cancelled' } : t
       );
       setMyTickets(nextTickets);
-      persist({ user, users, myTickets: nextTickets, favorites, searchHistory, theme });
+      persist({
+        user,
+        users,
+        myTickets: nextTickets,
+        favorites,
+        searchHistory,
+        theme,
+        yandexApiKey,
+        useLiveApi,
+      });
     },
-    [favorites, myTickets, persist, searchHistory, theme, user, users]
+    [favorites, myTickets, persist, searchHistory, theme, useLiveApi, user, users, yandexApiKey]
   );
 
   const resetAllData = useCallback(async () => {
@@ -264,6 +422,8 @@ export function AppProvider({ children }) {
     setMyTickets([]);
     setFavorites([]);
     setSearchHistory([]);
+    setYandexApiKey('');
+    setUseLiveApi(true);
     setScreen('home');
   }, []);
 
@@ -276,6 +436,10 @@ export function AppProvider({ children }) {
     () => ({
       loading,
       trains: trainsData,
+      results,
+      resultsLoading,
+      resultsSource,
+      resultsNotice,
       screen,
       setScreen,
       query,
@@ -305,9 +469,16 @@ export function AppProvider({ children }) {
       isDark,
       colors,
       toggleTheme,
+      yandexApiKey,
+      useLiveApi,
+      saveYandexSettings,
     }),
     [
       loading,
+      results,
+      resultsLoading,
+      resultsSource,
+      resultsNotice,
       screen,
       query,
       runSearch,
@@ -333,6 +504,9 @@ export function AppProvider({ children }) {
       isDark,
       colors,
       toggleTheme,
+      yandexApiKey,
+      useLiveApi,
+      saveYandexSettings,
     ]
   );
 

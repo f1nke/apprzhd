@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import EmptyState from '../components/EmptyState';
 import Header from '../components/Header';
 import TrainCard from '../components/TrainCard';
@@ -17,7 +24,10 @@ const TYPE_FILTERS = ['Все', 'Скоростной', 'Фирменный', '�
 
 export default function ResultsScreen() {
   const {
-    trains,
+    results,
+    resultsLoading,
+    resultsSource,
+    resultsNotice,
     query,
     runSearch,
     setScreen,
@@ -33,13 +43,8 @@ export default function ResultsScreen() {
   const routeKey = `${query.from}—${query.to}`;
   const isFavorite = favorites.some((f) => f.key === routeKey);
 
-  const results = useMemo(() => {
-    let list = trains.filter(
-      (t) =>
-        t.from.toLowerCase().includes(query.from.toLowerCase()) &&
-        t.to.toLowerCase().includes(query.to.toLowerCase()) &&
-        t.date === query.date
-    );
+  const filteredResults = useMemo(() => {
+    let list = Array.isArray(results) ? results : [];
 
     if (typeFilter !== 'Все') {
       list = list.filter((t) => t.type === typeFilter);
@@ -54,7 +59,7 @@ export default function ResultsScreen() {
       sorted.sort((a, b) => a.departure.localeCompare(b.departure));
     }
     return sorted;
-  }, [trains, query, sortBy, typeFilter]);
+  }, [results, sortBy, typeFilter]);
 
   return (
     <View style={styles.flex}>
@@ -74,12 +79,40 @@ export default function ResultsScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[styles.routeTitle, { color: colors.text }]}>
-          {query.from} — {query.to}
-        </Text>
+        <View style={styles.routeHeader}>
+          <Text style={[styles.routeTitle, { color: colors.text }]}>
+            {query.from} — {query.to}
+          </Text>
+          <View
+            style={[
+              styles.sourcePill,
+              {
+                backgroundColor:
+                  resultsSource === 'yandex' ? colors.successBg : colors.surface,
+                borderColor: resultsSource === 'yandex' ? colors.success : colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.sourcePillText,
+                { color: resultsSource === 'yandex' ? colors.success : colors.textMuted },
+              ]}
+            >
+              {resultsSource === 'yandex' ? '● Яндекс API' : 'Демо-база'}
+            </Text>
+          </View>
+        </View>
+
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          {formatDateRu(query.date)} · найдено {formatTrainsCount(results.length)}
+          {formatDateRu(query.date)} · найдено {formatTrainsCount(filteredResults.length)}
         </Text>
+
+        {resultsNotice ? (
+          <View style={[styles.noticeBox, { backgroundColor: colors.warningBg }]}>
+            <Text style={[styles.noticeText, { color: colors.warning }]}>{resultsNotice}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.dateRow}>
           {AVAILABLE_DATES.map((d) => {
@@ -168,8 +201,15 @@ export default function ResultsScreen() {
         </View>
 
         <View style={styles.list}>
-          {results.length > 0 ? (
-            results.map((train) => (
+          {resultsLoading ? (
+            <View style={[styles.loadingBox, { backgroundColor: colors.surface }]}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                Загружаем реальные рейсы из Яндекс Расписаний…
+              </Text>
+            </View>
+          ) : filteredResults.length > 0 ? (
+            filteredResults.map((train) => (
               <TrainCard
                 key={train.id}
                 train={train}
@@ -208,14 +248,41 @@ const styles = StyleSheet.create({
   star: {
     fontSize: 22,
   },
+  routeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   routeTitle: {
-    fontSize: 22,
+    fontSize: 21,
+    fontWeight: '800',
+    flex: 1,
+  },
+  sourcePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  sourcePillText: {
+    fontSize: 11,
     fontWeight: '800',
   },
   subtitle: {
     fontSize: 13,
     marginTop: 4,
     marginBottom: SPACING.md,
+  },
+  noticeBox: {
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  noticeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   dateRow: {
     flexDirection: 'row',
@@ -258,5 +325,17 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: SPACING.sm,
+  },
+  loadingBox: {
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    marginTop: SPACING.md,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

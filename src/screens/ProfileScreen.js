@@ -23,12 +23,18 @@ export default function ProfileScreen() {
     colors,
     isDark,
     toggleTheme,
+    yandexApiKey,
+    useLiveApi,
+    saveYandexSettings,
   } = useApp();
 
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(user?.name || '');
   const [nameError, setNameError] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
+
+  const [apiKeyDraft, setApiKeyDraft] = useState(yandexApiKey);
+  const [apiSavedNotice, setApiSavedNotice] = useState('');
 
   const totalSpent = useMemo(
     () =>
@@ -46,6 +52,15 @@ export default function ProfileScreen() {
     setNameError('');
     updateUserName(nameDraft);
     setEditing(false);
+  }
+
+  function handleSaveApiKey() {
+    saveYandexSettings({ apiKey: apiKeyDraft, enabled: useLiveApi });
+    setApiSavedNotice(
+      apiKeyDraft.trim()
+        ? 'API-ключ сохранён локально на устройстве.'
+        : 'API-ключ удалён. Используется демо-база.'
+    );
   }
 
   return (
@@ -120,6 +135,53 @@ export default function ProfileScreen() {
           />
         </View>
 
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <View style={styles.apiHeader}>
+            <View style={styles.flex}>
+              <Text style={[styles.themeTitle, { color: colors.text }]}>
+                Яндекс Расписания API
+              </Text>
+              <Text style={[styles.themeSub, { color: colors.textMuted }]}>
+                {yandexApiKey.trim() && useLiveApi
+                  ? 'Подключено живое расписание'
+                  : 'Сейчас используется демо-база'}
+              </Text>
+            </View>
+            <Switch
+              value={useLiveApi}
+              onValueChange={(next) =>
+                saveYandexSettings({ apiKey: apiKeyDraft, enabled: next })
+              }
+              trackColor={{ false: colors.border, true: colors.success }}
+              thumbColor={colors.white}
+            />
+          </View>
+
+          <Field
+            label="API-ключ (хранится только локально)"
+            value={apiKeyDraft}
+            onChangeText={(text) => {
+              setApiKeyDraft(text);
+              if (apiSavedNotice) setApiSavedNotice('');
+            }}
+            placeholder="Вставьте ключ Яндекс Расписаний"
+            secureTextEntry
+            autoCapitalize="none"
+            hint="Не публикуйте ключ в GitHub — вводится прямо в приложении."
+            style={styles.apiField}
+          />
+
+          {apiSavedNotice ? (
+            <Text style={[styles.apiSaved, { color: colors.success }]}>{apiSavedNotice}</Text>
+          ) : null}
+
+          <Button
+            title="Сохранить ключ"
+            variant="secondary"
+            onPress={handleSaveApiKey}
+          />
+        </View>
+
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <Text style={[styles.statValue, { color: colors.primary }]}>
@@ -187,12 +249,13 @@ export default function ProfileScreen() {
       <ConfirmModal
         visible={showResetModal}
         title="Сброс данных"
-        message="Удалить все зарегистрированные аккаунты, билеты, избранное и историю поиска?"
+        message="Удалить все зарегистрированные аккаунты, билеты, избранное, историю поиска и API-ключ?"
         confirmTitle="Очистить"
         cancelTitle="Отмена"
         confirmVariant="danger"
         onConfirm={() => {
           setShowResetModal(false);
+          setApiKeyDraft('');
           resetAllData();
         }}
         onCancel={() => setShowResetModal(false)}
@@ -265,6 +328,20 @@ const styles = StyleSheet.create({
   themeSub: {
     fontSize: 12,
     marginTop: 2,
+  },
+  apiHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  apiField: {
+    marginBottom: SPACING.sm,
+  },
+  apiSaved: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: SPACING.sm,
   },
   statsRow: {
     flexDirection: 'row',
