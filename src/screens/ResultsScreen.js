@@ -4,7 +4,7 @@ import EmptyState from '../components/EmptyState';
 import Header from '../components/Header';
 import TrainCard from '../components/TrainCard';
 import { AVAILABLE_DATES, useApp } from '../context/AppContext';
-import { COLORS, RADIUS, SPACING } from '../constants/theme';
+import { RADIUS, SPACING } from '../constants/theme';
 import { formatDateRu, formatTrainsCount } from '../utils/format';
 
 const SORT_OPTIONS = [
@@ -24,6 +24,7 @@ export default function ResultsScreen() {
     openTrainDetails,
     favorites,
     toggleFavoriteRoute,
+    colors,
   } = useApp();
 
   const [sortBy, setSortBy] = useState('time');
@@ -65,7 +66,7 @@ export default function ResultsScreen() {
             hitSlop={8}
             onPress={() => toggleFavoriteRoute(query.from, query.to)}
           >
-            <Text style={[styles.star, isFavorite && styles.starActive]}>
+            <Text style={[styles.star, { color: isFavorite ? '#E0A100' : colors.textMuted }]}>
               {isFavorite ? '★' : '☆'}
             </Text>
           </TouchableOpacity>
@@ -73,10 +74,10 @@ export default function ResultsScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.routeTitle}>
+        <Text style={[styles.routeTitle, { color: colors.text }]}>
           {query.from} — {query.to}
         </Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           {formatDateRu(query.date)} · найдено {formatTrainsCount(results.length)}
         </Text>
 
@@ -86,10 +87,21 @@ export default function ResultsScreen() {
             return (
               <TouchableOpacity
                 key={d}
-                style={[styles.dateChip, active && styles.dateChipActive]}
+                style={[
+                  styles.dateChip,
+                  {
+                    backgroundColor: active ? colors.primaryLight : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
                 onPress={() => runSearch({ ...query, date: d })}
               >
-                <Text style={[styles.dateChipText, active && styles.dateChipTextActive]}>
+                <Text
+                  style={[
+                    styles.dateChipText,
+                    { color: active ? colors.primary : colors.textSecondary },
+                  ]}
+                >
                   {formatDateRu(d)}
                 </Text>
               </TouchableOpacity>
@@ -97,7 +109,7 @@ export default function ResultsScreen() {
           })}
         </View>
 
-        <Text style={styles.filterLabel}>Сортировка</Text>
+        <Text style={[styles.filterLabel, { color: colors.textMuted }]}>Сортировка</Text>
         <View style={styles.chipsRow}>
           {SORT_OPTIONS.map((opt) => {
             const active = sortBy === opt.id;
@@ -105,9 +117,20 @@ export default function ResultsScreen() {
               <TouchableOpacity
                 key={opt.id}
                 onPress={() => setSortBy(opt.id)}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? colors.primary : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? colors.white : colors.textSecondary },
+                  ]}
+                >
                   {opt.label}
                 </Text>
               </TouchableOpacity>
@@ -115,7 +138,7 @@ export default function ResultsScreen() {
           })}
         </View>
 
-        <Text style={styles.filterLabel}>Тип поезда</Text>
+        <Text style={[styles.filterLabel, { color: colors.textMuted }]}>Тип поезда</Text>
         <View style={styles.chipsRow}>
           {TYPE_FILTERS.map((type) => {
             const active = typeFilter === type;
@@ -123,9 +146,20 @@ export default function ResultsScreen() {
               <TouchableOpacity
                 key={type}
                 onPress={() => setTypeFilter(type)}
-                style={[styles.chip, active && styles.chipDark]}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? colors.dark : colors.surface,
+                    borderColor: active ? colors.dark : colors.border,
+                  },
+                ]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? colors.white : colors.textSecondary },
+                  ]}
+                >
                   {type}
                 </Text>
               </TouchableOpacity>
@@ -173,19 +207,13 @@ const styles = StyleSheet.create({
   },
   star: {
     fontSize: 22,
-    color: COLORS.textMuted,
-  },
-  starActive: {
-    color: '#E0A100',
   },
   routeTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: COLORS.text,
   },
   subtitle: {
     fontSize: 13,
-    color: COLORS.textMuted,
     marginTop: 4,
     marginBottom: SPACING.md,
   },
@@ -199,26 +227,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  dateChipActive: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
   },
   dateChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  dateChipTextActive: {
-    color: COLORS.primary,
   },
   filterLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 6,
@@ -231,27 +248,13 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
   },
-  chipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  chipDark: {
-    backgroundColor: COLORS.dark,
-    borderColor: COLORS.dark,
-  },
   chipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
-  },
-  chipTextActive: {
-    color: COLORS.white,
   },
   list: {
     marginTop: SPACING.sm,

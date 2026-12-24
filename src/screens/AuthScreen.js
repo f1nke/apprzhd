@@ -4,12 +4,12 @@ import Button from '../components/Button';
 import Field from '../components/Field';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
-import { COLORS, RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { RADIUS, SHADOW, SPACING } from '../constants/theme';
 import { validateAuth } from '../utils/validation';
 
 export default function AuthScreen() {
-  const { signIn, setScreen, selectedTrain } = useApp();
-  const [mode, setMode] = useState('login');
+  const { registerUser, loginUser, setScreen, selectedTrain, users, colors } = useApp();
+  const [mode, setMode] = useState(users.length > 0 ? 'login' : 'register');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +20,14 @@ export default function AuthScreen() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    signIn({ name, email });
+    const result =
+      mode === 'register'
+        ? registerUser({ name, email, password })
+        : loginUser({ email, password });
+
+    if (!result.ok) {
+      setErrors({ [result.field]: result.error });
+    }
   }
 
   return (
@@ -31,37 +38,55 @@ export default function AuthScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Личный кабинет</Text>
-        <Text style={styles.subtitle}>
-          Войдите или создайте учебный аккаунт — данные сохраняются локально на устройстве.
+        <Text style={[styles.title, { color: colors.text }]}>Личный кабинет</Text>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+          {mode === 'login'
+            ? 'Войдите в ранее зарегистрированный аккаунт.'
+            : 'Создайте учебный аккаунт — данные сохраняются локально на устройстве.'}
         </Text>
 
-        <View style={styles.segmented}>
+        <View style={[styles.segmented, { backgroundColor: colors.segmentedBg }]}>
           <TouchableOpacity
-            style={[styles.segBtn, mode === 'login' && styles.segBtnActive]}
+            style={[
+              styles.segBtn,
+              mode === 'login' && { backgroundColor: colors.surface },
+            ]}
             onPress={() => {
               setMode('login');
               setErrors({});
             }}
           >
-            <Text style={[styles.segText, mode === 'login' && styles.segTextActive]}>
+            <Text
+              style={[
+                styles.segText,
+                { color: mode === 'login' ? colors.text : colors.textSecondary },
+              ]}
+            >
               Вход
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.segBtn, mode === 'register' && styles.segBtnActive]}
+            style={[
+              styles.segBtn,
+              mode === 'register' && { backgroundColor: colors.surface },
+            ]}
             onPress={() => {
               setMode('register');
               setErrors({});
             }}
           >
-            <Text style={[styles.segText, mode === 'register' && styles.segTextActive]}>
+            <Text
+              style={[
+                styles.segText,
+                { color: mode === 'register' ? colors.text : colors.textSecondary },
+              ]}
+            >
               Регистрация
             </Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
           {mode === 'register' ? (
             <Field
               label="Имя"
@@ -108,8 +133,16 @@ export default function AuthScreen() {
           />
         </View>
 
-        <Text style={styles.note}>
-          Это демонстрационная авторизация без отправки данных на сервер и проверки почты.
+        {mode === 'login' && users.length === 0 ? (
+          <View style={[styles.hintBox, { backgroundColor: colors.warningBg }]}>
+            <Text style={[styles.hintText, { color: colors.warning }]}>
+              На этом устройстве ещё нет зарегистрированных аккаунтов. Перейдите на вкладку «Регистрация».
+            </Text>
+          </View>
+        ) : null}
+
+        <Text style={[styles.note, { color: colors.textMuted }]}>
+          Войти можно только с зарегистрированной почтой и верным паролем (данные хранятся локально в AsyncStorage).
         </Text>
       </ScrollView>
     </View>
@@ -127,18 +160,15 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: COLORS.text,
   },
   subtitle: {
     fontSize: 13,
-    color: COLORS.textMuted,
     marginTop: 6,
     lineHeight: 19,
     marginBottom: SPACING.lg,
   },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: COLORS.border,
     borderRadius: RADIUS.md,
     padding: 4,
     marginBottom: SPACING.lg,
@@ -149,19 +179,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: RADIUS.sm,
   },
-  segBtnActive: {
-    backgroundColor: COLORS.white,
-  },
   segText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  segTextActive: {
-    color: COLORS.text,
   },
   card: {
-    backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     ...SHADOW.card,
@@ -169,9 +191,19 @@ const styles = StyleSheet.create({
   submitBtn: {
     marginTop: 4,
   },
+  hintBox: {
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  hintText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+    textAlign: 'center',
+  },
   note: {
     fontSize: 11,
-    color: COLORS.textMuted,
     textAlign: 'center',
     lineHeight: 16,
     marginTop: SPACING.lg,

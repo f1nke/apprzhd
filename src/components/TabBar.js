@@ -1,8 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, RADIUS } from '../constants/theme';
+import { RADIUS } from '../constants/theme';
+import { useApp } from '../context/AppContext';
 
 export default function TabBar({ currentScreen, onNavigate, activeTicketsCount, isLoggedIn }) {
+  const { colors } = useApp();
+
   const tabs = [
     { id: 'home', icon: '⌂', label: 'Главная', target: 'home' },
     {
@@ -21,12 +24,14 @@ export default function TabBar({ currentScreen, onNavigate, activeTicketsCount, 
   ];
 
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
       {tabs.map((tab) => {
         const active =
           currentScreen === tab.id ||
           (tab.id === 'profile' && currentScreen === 'auth') ||
           (tab.id === 'home' && currentScreen === 'results');
+
+        const tint = active ? colors.primary : colors.textMuted;
 
         return (
           <TouchableOpacity
@@ -36,14 +41,16 @@ export default function TabBar({ currentScreen, onNavigate, activeTicketsCount, 
             onPress={() => onNavigate(tab.target)}
           >
             <View style={styles.iconWrap}>
-              <Text style={[styles.icon, active && styles.activeText]}>{tab.icon}</Text>
+              <Text style={[styles.icon, { color: tint }]}>{tab.icon}</Text>
               {tab.badge > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{tab.badge > 9 ? '9+' : tab.badge}</Text>
+                <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.badgeText, { color: colors.white }]}>
+                    {tab.badge > 9 ? '9+' : tab.badge}
+                  </Text>
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, active && styles.activeText]}>{tab.label}</Text>
+            <Text style={[styles.label, { color: tint }]}>{tab.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -54,9 +61,7 @@ export default function TabBar({ currentScreen, onNavigate, activeTicketsCount, 
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
     paddingTop: 10,
     paddingBottom: 12,
   },
@@ -70,22 +75,16 @@ const styles = StyleSheet.create({
   },
   icon: {
     fontSize: 18,
-    color: COLORS.textMuted,
     marginBottom: 2,
   },
   label: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.textMuted,
-  },
-  activeText: {
-    color: COLORS.primary,
   },
   badge: {
     position: 'absolute',
     top: -4,
     right: -12,
-    backgroundColor: COLORS.primary,
     borderRadius: RADIUS.pill,
     minWidth: 16,
     height: 16,
@@ -94,7 +93,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    color: COLORS.white,
     fontSize: 10,
     fontWeight: '800',
   },
