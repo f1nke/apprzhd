@@ -2,7 +2,6 @@ import React from 'react';
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import TabBar from './src/components/TabBar';
-import { COLORS } from './src/constants/theme';
 import { AppProvider, useApp } from './src/context/AppContext';
 import AuthScreen from './src/screens/AuthScreen';
 import ConfirmScreen from './src/screens/ConfirmScreen';
@@ -15,13 +14,14 @@ import TrainDetailsScreen from './src/screens/TrainDetailsScreen';
 const TABS_SCREENS = new Set(['home', 'results', 'tickets', 'profile']);
 
 function AppShell() {
-  const { loading, screen, setScreen, activeTicketsCount, user } = useApp();
+  const { loading, screen, setScreen, activeTicketsCount, user, colors, isDark } = useApp();
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Загрузка данных…</Text>
+      <SafeAreaView style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Загрузка данных…</Text>
       </SafeAreaView>
     );
   }
@@ -53,8 +53,8 @@ function AppShell() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.screenArea}>{content}</View>
       {TABS_SCREENS.has(screen) ? (
         <TabBar
@@ -79,21 +79,18 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   screenArea: {
     flex: 1,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadingText: {
     marginTop: 12,
     fontSize: 15,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
 });

@@ -1,18 +1,26 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, SPACING } from '../constants/theme';
+import { SPACING } from '../constants/theme';
+import { useApp } from '../context/AppContext';
 
 export default function Header({ title, onBack, rightElement }) {
+  const { colors } = useApp();
+
   return (
-    <View style={styles.header}>
+    <View
+      style={[
+        styles.header,
+        { backgroundColor: colors.surface, borderBottomColor: colors.border },
+      ]}
+    >
       <View style={styles.side}>
         {onBack ? (
           <TouchableOpacity onPress={onBack} hitSlop={8}>
-            <Text style={styles.back}>‹ Назад</Text>
+            <Text style={[styles.back, { color: colors.primary }]}>‹ Назад</Text>
           </TouchableOpacity>
         ) : null}
       </View>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
         {title}
       </Text>
       <View style={[styles.side, styles.right]}>
@@ -29,9 +37,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.lg,
     paddingVertical: 14,
-    backgroundColor: COLORS.white,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
   side: {
     width: 72,
@@ -40,7 +46,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   back: {
-    color: COLORS.primary,
     fontWeight: '700',
     fontSize: 15,
   },
@@ -49,6 +54,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 16,
     fontWeight: '800',
-    color: COLORS.text,
   },
 });

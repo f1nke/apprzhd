@@ -1,53 +1,69 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { COLORS, RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { useApp } from '../context/AppContext';
 import { formatPrice } from '../utils/format';
 
 export default function TrainCard({ train, onPress }) {
+  const { colors } = useApp();
   const minPrice = train.classes?.length
     ? Math.min(...train.classes.map((c) => c.price))
     : train.price;
 
   return (
-    <TouchableOpacity activeOpacity={0.85} style={styles.card} onPress={onPress}>
+    <TouchableOpacity
+      activeOpacity={0.85}
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.borderLight },
+      ]}
+      onPress={onPress}
+    >
       <View style={styles.topRow}>
         <View style={styles.titleBlock}>
-          <Text style={styles.name}>{train.name}</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.name, { color: colors.text }]}>{train.name}</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             № {train.number} · {train.type}
           </Text>
         </View>
-        <View style={styles.priceBlock}>
-          <Text style={styles.priceFrom}>от {formatPrice(minPrice)}</Text>
+        <View style={[styles.priceBlock, { backgroundColor: colors.primaryLight }]}>
+          <Text style={[styles.priceFrom, { color: colors.primary }]}>
+            от {formatPrice(minPrice)}
+          </Text>
         </View>
       </View>
 
       <View style={styles.timeline}>
         <View style={styles.point}>
-          <Text style={styles.time}>{train.departure}</Text>
-          <Text style={styles.city}>{train.from}</Text>
+          <Text style={[styles.time, { color: colors.text }]}>{train.departure}</Text>
+          <Text style={[styles.city, { color: colors.textSecondary }]}>{train.from}</Text>
         </View>
 
         <View style={styles.middle}>
-          <View style={styles.line} />
-          <Text style={styles.duration}>{train.duration}</Text>
+          <View style={[styles.line, { backgroundColor: colors.border }]} />
+          <Text style={[styles.duration, { color: colors.textMuted }]}>{train.duration}</Text>
         </View>
 
         <View style={[styles.point, styles.pointEnd]}>
-          <Text style={styles.time}>{train.arrival}</Text>
-          <Text style={styles.city}>{train.to}</Text>
+          <Text style={[styles.time, { color: colors.text }]}>{train.arrival}</Text>
+          <Text style={[styles.city, { color: colors.textSecondary }]}>{train.to}</Text>
         </View>
       </View>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { borderTopColor: colors.borderLight }]}>
         <View style={styles.chips}>
           {(train.classes || []).map((cls) => (
-            <View key={cls.id} style={styles.classChip}>
-              <Text style={styles.classChipText}>{cls.name}</Text>
+            <View
+              key={cls.id}
+              style={[styles.classChip, { backgroundColor: colors.background }]}
+            >
+              <Text style={[styles.classChipText, { color: colors.textSecondary }]}>
+                {cls.name}
+              </Text>
             </View>
           ))}
         </View>
-        <Text style={styles.seats}>Мест: {train.seats}</Text>
+        <Text style={[styles.seats, { color: colors.success }]}>Мест: {train.seats}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -55,12 +71,10 @@ export default function TrainCard({ train, onPress }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.white,
     padding: SPACING.lg,
     borderRadius: RADIUS.lg,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
     ...SHADOW.card,
   },
   topRow: {
@@ -75,21 +89,17 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 16,
     fontWeight: '800',
-    color: COLORS.text,
   },
   subtitle: {
     fontSize: 12,
-    color: COLORS.textMuted,
     marginTop: 2,
   },
   priceBlock: {
-    backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
   },
   priceFrom: {
-    color: COLORS.primary,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -108,10 +118,8 @@ const styles = StyleSheet.create({
   time: {
     fontSize: 21,
     fontWeight: '800',
-    color: COLORS.text,
   },
   city: {
-    color: COLORS.textSecondary,
     fontSize: 11,
     marginTop: 2,
   },
@@ -123,12 +131,10 @@ const styles = StyleSheet.create({
   line: {
     height: 2,
     borderRadius: 1,
-    backgroundColor: COLORS.border,
     width: '100%',
     marginBottom: 5,
   },
   duration: {
-    color: COLORS.textMuted,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -139,7 +145,6 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
   },
   chips: {
     flexDirection: 'row',
@@ -147,18 +152,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   classChip: {
-    backgroundColor: COLORS.background,
     borderRadius: RADIUS.sm,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   classChipText: {
     fontSize: 11,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   seats: {
-    color: COLORS.success,
     fontSize: 12,
     fontWeight: '700',
   },

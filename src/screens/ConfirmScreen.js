@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Button from '../components/Button';
 import Field from '../components/Field';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
-import { COLORS, RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { RADIUS, SHADOW, SPACING } from '../constants/theme';
 import { formatDateRu, formatPassengers, formatPrice } from '../utils/format';
 import { validateBooking } from '../utils/validation';
 
@@ -18,6 +18,7 @@ export default function ConfirmScreen() {
     user,
     bookTicket,
     setScreen,
+    colors,
   } = useApp();
 
   const [passengerName, setPassengerName] = useState(user?.name || '');
@@ -42,17 +43,11 @@ export default function ConfirmScreen() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const ticket = bookTicket({
+    bookTicket({
       passengerName,
       documentNumber,
       seatPreference,
     });
-    if (ticket) {
-      Alert.alert(
-        'Билет оформлен',
-        `Демонстрационный билет на поезд № ${ticket.number} добавлен в раздел «Билеты».`
-      );
-    }
   }
 
   return (
@@ -60,34 +55,36 @@ export default function ConfirmScreen() {
       <Header title="Оформление билета" onBack={() => setScreen('details')} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.card}>
-          <Text style={styles.route}>
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.route, { color: colors.text }]}>
             {selectedTrain.from} — {selectedTrain.to}
           </Text>
-          <Text style={styles.muted}>
+          <Text style={[styles.muted, { color: colors.textMuted }]}>
             {formatDateRu(selectedTrain.date)} · {selectedTrain.departure} — {selectedTrain.arrival} · № {selectedTrain.number}
           </Text>
 
-          <View style={styles.infoRow}>
-            <Text style={styles.muted}>Класс вагона</Text>
-            <Text style={styles.value}>{className}</Text>
+          <View style={[styles.infoRow, { borderTopColor: colors.borderLight }]}>
+            <Text style={[styles.muted, { color: colors.textMuted }]}>Класс вагона</Text>
+            <Text style={[styles.value, { color: colors.text }]}>{className}</Text>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.muted}>Количество</Text>
-            <Text style={styles.value}>{formatPassengers(passengers)}</Text>
+          <View style={[styles.infoRow, { borderTopColor: colors.borderLight }]}>
+            <Text style={[styles.muted, { color: colors.textMuted }]}>Количество</Text>
+            <Text style={[styles.value, { color: colors.text }]}>
+              {formatPassengers(passengers)}
+            </Text>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.muted}>Цена за место</Text>
-            <Text style={styles.value}>{formatPrice(unitPrice)}</Text>
+          <View style={[styles.infoRow, { borderTopColor: colors.borderLight }]}>
+            <Text style={[styles.muted, { color: colors.textMuted }]}>Цена за место</Text>
+            <Text style={[styles.value, { color: colors.text }]}>{formatPrice(unitPrice)}</Text>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.totalLabel}>Итого к оплате</Text>
-            <Text style={styles.totalValue}>{formatPrice(total)}</Text>
+          <View style={[styles.infoRow, { borderTopColor: colors.borderLight }]}>
+            <Text style={[styles.totalLabel, { color: colors.text }]}>Итого к оплате</Text>
+            <Text style={[styles.totalValue, { color: colors.primary }]}>{formatPrice(total)}</Text>
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Данные пассажира</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Данные пассажира</Text>
           <Field
             label="ФИО пассажира"
             value={passengerName}
@@ -110,24 +107,39 @@ export default function ConfirmScreen() {
             error={errors.documentNumber}
           />
 
-          <Text style={styles.prefLabel}>Предпочтение по месту</Text>
+          <Text style={[styles.prefLabel, { color: colors.textSecondary }]}>
+            Предпочтение по месту
+          </Text>
           <View style={styles.chips}>
             {SEAT_PREFERENCES.map((pref) => {
               const active = seatPreference === pref;
               return (
                 <TouchableOpacity
                   key={pref}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.background,
+                      borderColor: active ? colors.primary : colors.border,
+                    },
+                  ]}
                   onPress={() => setSeatPreference(pref)}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{pref}</Text>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? colors.white : colors.textSecondary },
+                    ]}
+                  >
+                    {pref}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
         </View>
 
-        <Text style={styles.note}>
+        <Text style={[styles.note, { color: colors.textMuted }]}>
           Нажимая кнопку, вы создаёте учебный электронный билет. Реальная оплата и бронирование не выполняются.
         </Text>
 
@@ -146,7 +158,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
@@ -155,11 +166,9 @@ const styles = StyleSheet.create({
   route: {
     fontSize: 19,
     fontWeight: '800',
-    color: COLORS.text,
   },
   muted: {
     fontSize: 12,
-    color: COLORS.textMuted,
     marginTop: 3,
   },
   infoRow: {
@@ -168,34 +177,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 11,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
     marginTop: 8,
   },
   value: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.text,
   },
   totalLabel: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.text,
   },
   totalValue: {
     fontSize: 19,
     fontWeight: '900',
-    color: COLORS.primary,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: COLORS.text,
     marginBottom: SPACING.md,
   },
   prefLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
     marginBottom: 8,
   },
   chips: {
@@ -208,24 +211,13 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-  },
-  chipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
   },
   chipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  chipTextActive: {
-    color: COLORS.white,
   },
   note: {
     fontSize: 11,
-    color: COLORS.textMuted,
     lineHeight: 16,
     marginBottom: SPACING.md,
     textAlign: 'center',

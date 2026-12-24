@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
 import trainsData from '../data/trains.json';
+import { getColors } from '../constants/theme';
 import { clearAppState, loadAppState, saveAppState } from '../storage/storage';
 
 const AppContext = createContext(null);
@@ -23,9 +23,11 @@ export function AppProvider({ children }) {
   const [passengers, setPassengers] = useState(1);
 
   const [user, setUser] = useState(null);
+  const [users, setUsers] = useState([]);
   const [myTickets, setMyTickets] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [searchHistory, setSearchHistory] = useState([]);
+  const [theme, setTheme] = useState('light');
 
   useEffect(() => {
     let mounted = true;
@@ -33,9 +35,11 @@ export function AppProvider({ children }) {
       const saved = await loadAppState();
       if (!mounted) return;
       setUser(saved.user);
+      setUsers(saved.users);
       setMyTickets(saved.myTickets);
       setFavorites(saved.favorites);
       setSearchHistory(saved.searchHistory);
+      setTheme(saved.theme);
       setLoading(false);
     })();
     return () => {
@@ -47,9 +51,18 @@ export function AppProvider({ children }) {
     try {
       await saveAppState(patch);
     } catch {
-      Alert.alert('Ошибка', 'Не удалось сохранить данные на устройстве.');
+      // Игнорируем сбой записи в демо-режиме
     }
   }, []);
+
+  const colors = useMemo(() => getColors(theme), [theme]);
+  const isDark = theme === 'dark';
+
+  const toggleTheme = useCallback(() => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    persist({ user, users, myTickets, favorites, searchHistory, theme: nextTheme });
+  }, [favorites, myTickets, persist, searchHistory, theme, user, users]);
 
   const runSearch = useCallback(
     (nextQuery) => {
@@ -67,10 +80,10 @@ export function AppProvider({ children }) {
       ].slice(0, 5);
 
       setSearchHistory(nextHistory);
-      persist({ user, myTickets, favorites, searchHistory: nextHistory });
+      persist({ user, users, myTickets, favorites, searchHistory: nextHistory, theme });
       setScreen('results');
     },
-    [favorites, myTickets, persist, searchHistory, user]
+    [favorites, myTickets, persist, searchHistory, theme, user, users]
   );
 
   const toggleFavoriteRoute = useCallback(
@@ -81,9 +94,9 @@ export function AppProvider({ children }) {
         ? favorites.filter((f) => f.key !== key)
         : [{ key, from: from.trim(), to: to.trim() }, ...favorites];
       setFavorites(nextFavorites);
-      persist({ user, myTickets, favorites: nextFavorites, searchHistory });
+      persist({ user, users, myTickets, favorites: nextFavorites, searchHistory, theme });
     },
-    [favorites, myTickets, persist, searchHistory, user]
+    [favorites, myTickets, persist, searchHistory, theme, user, users]
   );
 
   const openTrainDetails = useCallback((train) => {
@@ -93,35 +106,102 @@ export function AppProvider({ children }) {
     setScreen('details');
   }, []);
 
-  const signIn = useCallback(
-    ({ name, email }) => {
-      const nextUser = {
-        name: name?.trim() || email.split('@')[0],
-        email: email.trim().toLowerCase(),
+  const registerUser = useCallback(
+    ({ name, email, password }) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const exists = users.some((u) => u.email === normalizedEmail);
+      if (exists) {
+        return { ok: false, field: 'email', error: 'Пользователь с такой почтой уже зарегистрирован.' };
+      }
+
+      const newUserRecord = {
+        name: name.trim(),
+        email: normalizedEmail,
+        password: String(password),
         joinedAt: new Date().toISOString().slice(0, 10),
       };
-      setUser(nextUser);
-      persist({ user: nextUser, myTickets, favorites, searchHistory });
+      const sessionUser = {
+        name: newUserRecord.name,
+        email: newUserRecord.email,
+        joinedAt: newUserRecord.joinedAt,
+      };
+      const nextUsers = [...users, newUserRecord];
+
+      setUsers(nextUsers);
+      setUser(sessionUser);
+      persist({
+        user: sessionUser,
+        users: nextUsers,
+        myTickets,
+        favorites,
+        searchHistory,
+        theme,
+      });
       setScreen(selectedTrain ? 'confirm' : 'home');
+      return { ok: true };
     },
-    [favorites, myTickets, persist, searchHistory, selectedTrain]
+    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, users]
+  );
+
+  const loginUser = useCallback(
+    ({ email, password }) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const found = users.find((u) => u.email === normalizedEmail);
+      if (!found) {
+        return {
+          ok: false,
+          field: 'email',
+          error: 'Аккаунт с такой почтой не найден. Сначала зарегистрируйтесь.',
+        };
+      }
+      if (found.password !== String(password)) {
+        return {
+          ok: false,
+          field: 'password',
+          error: 'Неверный пароль. Попробуйте ещё раз.',
+        };
+      }
+
+      const sessionUser = {
+        name: found.name,
+        email: found.email,
+        joinedAt: found.joinedAt,
+      };
+      setUser(sessionUser);
+      persist({
+        user: sessionUser,
+        users,
+        myTickets,
+        favorites,
+        searchHistory,
+        theme,
+      });
+      setScreen(selectedTrain ? 'confirm' : 'home');
+      return { ok: true };
+    },
+    [favorites, myTickets, persist, searchHistory, selectedTrain, theme, users]
   );
 
   const updateUserName = useCallback(
     (nextName) => {
       if (!user) return;
-      const nextUser = { ...user, name: nextName.trim() };
+      const trimmed = nextName.trim();
+      const nextUser = { ...user, name: trimmed };
+      const nextUsers = users.map((u) =>
+        u.email === user.email ? { ...u, name: trimmed } : u
+      );
       setUser(nextUser);
-      persist({ user: nextUser, myTickets, favorites, searchHistory });
+      setUsers(nextUsers);
+      persist({ user: nextUser, users: nextUsers, myTickets, favorites, searchHistory, theme });
     },
-    [favorites, myTickets, persist, searchHistory, user]
+    [favorites, myTickets, persist, searchHistory, theme, user, users]
   );
 
   const logout = useCallback(() => {
     setUser(null);
-    persist({ user: null, myTickets, favorites, searchHistory });
+    persist({ user: null, users, myTickets, favorites, searchHistory, theme });
     setScreen('home');
-  }, [favorites, myTickets, persist, searchHistory]);
+  }, [favorites, myTickets, persist, searchHistory, theme, users]);
 
   const bookTicket = useCallback(
     ({ passengerName, documentNumber, seatPreference }) => {
@@ -159,11 +239,11 @@ export function AppProvider({ children }) {
       };
       const nextTickets = [ticket, ...myTickets];
       setMyTickets(nextTickets);
-      persist({ user, myTickets: nextTickets, favorites, searchHistory });
+      persist({ user, users, myTickets: nextTickets, favorites, searchHistory, theme });
       setScreen('tickets');
       return ticket;
     },
-    [favorites, myTickets, passengers, persist, searchHistory, selectedClass, selectedTrain, user]
+    [favorites, myTickets, passengers, persist, searchHistory, selectedClass, selectedTrain, theme, user, users]
   );
 
   const cancelTicket = useCallback(
@@ -172,14 +252,15 @@ export function AppProvider({ children }) {
         t.ticketId === ticketId ? { ...t, status: 'cancelled' } : t
       );
       setMyTickets(nextTickets);
-      persist({ user, myTickets: nextTickets, favorites, searchHistory });
+      persist({ user, users, myTickets: nextTickets, favorites, searchHistory, theme });
     },
-    [favorites, myTickets, persist, searchHistory, user]
+    [favorites, myTickets, persist, searchHistory, theme, user, users]
   );
 
   const resetAllData = useCallback(async () => {
     await clearAppState();
     setUser(null);
+    setUsers([]);
     setMyTickets([]);
     setFavorites([]);
     setSearchHistory([]);
@@ -207,7 +288,9 @@ export function AppProvider({ children }) {
       setPassengers,
       openTrainDetails,
       user,
-      signIn,
+      users,
+      registerUser,
+      loginUser,
       updateUserName,
       logout,
       myTickets,
@@ -218,6 +301,10 @@ export function AppProvider({ children }) {
       toggleFavoriteRoute,
       searchHistory,
       resetAllData,
+      theme,
+      isDark,
+      colors,
+      toggleTheme,
     }),
     [
       loading,
@@ -229,7 +316,9 @@ export function AppProvider({ children }) {
       passengers,
       openTrainDetails,
       user,
-      signIn,
+      users,
+      registerUser,
+      loginUser,
       updateUserName,
       logout,
       myTickets,
@@ -240,6 +329,10 @@ export function AppProvider({ children }) {
       toggleFavoriteRoute,
       searchHistory,
       resetAllData,
+      theme,
+      isDark,
+      colors,
+      toggleTheme,
     ]
   );
 
